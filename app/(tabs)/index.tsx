@@ -1,98 +1,155 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+// app/(tabs)/index.tsx
+import React, { useState } from "react";
+import { 
+  View, 
+  TextInput, 
+  Button, 
+  Text, 
+  StyleSheet, 
+  ScrollView, 
+  Alert, 
+  Platform 
+} from "react-native";
+import axios from "axios";
+import Constants from "expo-constants";
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const [name, setName] = useState("");
+  const [amount, setAmount] = useState("");
+  const [phone, setPhone] = useState("");
+  const [loading, setLoading] = useState(false);
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  // ✅ Choose correct URL dynamically
+  const getBaseUrl = () => {
+    // 👉 if you're using ngrok — paste your ngrok URL here to override
+    const NGROK_URL = "https://25872e827cf8.ngrok-free.app"; // e.g. "https://25872e827cf8.ngrok-free.app"
+
+    if (NGROK_URL) return NGROK_URL;
+
+    if (Platform.OS === "android") {
+      // Emulator handling
+      return __DEV__ && Constants.executionEnvironment === "storeClient"
+        ? "http://192.168.100.77:3000"
+        : "http://10.0.2.2:3000";
+    }
+
+    // iOS simulator or physical device on same Wi-Fi
+    return "http://192.168.100.77:3000";
+  };
+
+  const BASE_URL = getBaseUrl();
+  const PAYMENT_URL = `${BASE_URL}/api/payment-success`; // ✅ for sending WhatsApp payment message
+  const CALCULATE_URL = `${BASE_URL}/calculate`;         // ✅ for calculator if needed
+
+  const handlePayment = async () => {
+    if (!name || !amount || !phone) {
+      Alert.alert("Error", "Please fill all fields");
+      return;
+    }
+
+    if (phone.length < 11) {
+      Alert.alert("Error", "Please enter a valid phone number");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await axios.post(PAYMENT_URL, {
+        name,
+        amount,
+        phone,
+      });
+
+      if (res.data.success) {
+        Alert.alert("✅ Success", "Payment message sent via WhatsApp!");
+        setName("");
+        setAmount("");
+        setPhone("");
+      } else {
+        Alert.alert("Error", "Failed to send message");
+      }
+    } catch (err) {
+      console.error("Payment Error:", err);
+      Alert.alert(
+        "Error",
+        "Failed to send payment message. Please check:\n\n1. Server is running\n2. Correct IP or ngrok URL\n3. Internet connection"
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <ScrollView contentContainerStyle={styles.container}>
+      <Text style={styles.title}>WhatsApp Payment Notifications</Text>
+      <Text style={styles.subtitle}>
+        Send payment confirmations via WhatsApp
+      </Text>
+
+      <View style={styles.form}>
+        <TextInput
+          style={styles.input}
+          placeholder="Customer Name"
+          placeholderTextColor="#999"
+          value={name}
+          onChangeText={setName}
+          autoCapitalize="words"
+        />
+        <TextInput
+          style={styles.input}
+          placeholder="Amount"
+          placeholderTextColor="#999"
+          keyboardType="numeric"
+          value={amount}
+          onChangeText={setAmount}
+        />
+        <TextInput
+          style={styles.input}
+          placeholder="Phone Number (e.g., 923001234567)"
+          placeholderTextColor="#999"
+          keyboardType="phone-pad"
+          value={phone}
+          onChangeText={setPhone}
+          maxLength={12}
+        />
+        <View style={styles.button}>
+          <Button
+            title={loading ? "Sending..." : "Send Payment Notification"}
+            onPress={handlePayment}
+            disabled={loading}
+            color="#25D366"
+          />
+        </View>
+      </View>
+
+      <Text style={styles.serverInfo}>Server URL: {PAYMENT_URL}</Text>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: { flexGrow: 1, justifyContent: "center", padding: 20, backgroundColor: "#f5f5f5" },
+  title: { fontSize: 28, fontWeight: "bold", textAlign: "center", marginBottom: 10, color: "#333" },
+  subtitle: { fontSize: 16, textAlign: "center", marginBottom: 40, color: "#666" },
+  form: {
+    backgroundColor: "white",
+    padding: 20,
+    borderRadius: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    marginBottom: 20,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  input: {
+    borderWidth: 1,
+    borderColor: "#ddd",
+    marginBottom: 15,
+    padding: 15,
+    borderRadius: 8,
+    fontSize: 16,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+  button: { marginTop: 10, borderRadius: 8, overflow: "hidden" },
+  serverInfo: { fontSize: 12, textAlign: "center", color: "#999", marginTop: 10 },
 });
